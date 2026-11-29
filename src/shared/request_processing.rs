@@ -29,6 +29,15 @@ where
     serde_json::from_str(body).map_err(|e| InvalidRequestError::with_debug("parsing error", &e))
 }
 
+/// Whether the body is a JSON array, judged by its first token so that
+/// choosing between a list and a single item builds no parse error.
+pub(crate) fn request_data_is_list(request: &ApiGatewayProxyRequest) -> bool {
+    request
+        .body
+        .as_deref()
+        .is_some_and(|body| body.trim_start().starts_with('['))
+}
+
 pub fn parse_request_metadata(
     request: &ApiGatewayProxyRequest,
 ) -> Result<RequestMetadata, ServerError> {
@@ -88,6 +97,17 @@ mod tests {
         let request = request_with_body(Some("{invalid}"));
         let result = parse_request_data::<TestData>(&request);
         assert!(format!("{:?}", result.unwrap_err()).contains("InvalidRequestError"));
+    }
+
+    #[test]
+    fn test_request_data_is_list() {
+        assert!(request_data_is_list(&request_with_body(Some(
+            " \n[{\"key\":\"value\"}]"
+        ))));
+        assert!(!request_data_is_list(&request_with_body(Some(
+            "{\"key\":\"value\"}"
+        ))));
+        assert!(!request_data_is_list(&request_with_body(None)));
     }
 
     #[test]

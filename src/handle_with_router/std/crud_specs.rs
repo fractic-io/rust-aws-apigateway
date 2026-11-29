@@ -15,7 +15,7 @@ use crate::{
         is_allowed_access, is_allowed_owned_access, preliminary_access_check, CrudSpec,
     },
     shared::{
-        request_processing::{parse_request_data, parse_request_metadata},
+        request_processing::{parse_request_data, parse_request_metadata, request_data_is_list},
         response_building::{build_err, build_result},
     },
     CrudAccess, OwnedCrudAccess, Validation,
@@ -177,28 +177,29 @@ where
                         Ok(v) => v,
                         Err(e) => return build_err(e),
                     };
-                    // Batch create if body is a list; fall back to single.
-                    match parse_request_data::<Vec<T::Data>>(request) {
-                        Ok(list) => {
-                            if !self.access.allow_batching {
-                                return build_err(UnauthorizedError::new());
-                            }
-                            CrudOperation::CreateMultiple {
-                                parent_id,
-                                after,
-                                data: list,
-                            }
+                    // Batch create if body is a list, single create otherwise.
+                    if request_data_is_list(request) {
+                        let list = match parse_request_data::<Vec<T::Data>>(request) {
+                            Ok(d) => d,
+                            Err(e) => return build_err(e),
+                        };
+                        if !self.access.allow_batching {
+                            return build_err(UnauthorizedError::new());
                         }
-                        Err(_) => {
-                            let data = match parse_request_data::<T::Data>(request) {
-                                Ok(d) => d,
-                                Err(e) => return build_err(e),
-                            };
-                            CrudOperation::Create {
-                                parent_id,
-                                after,
-                                data,
-                            }
+                        CrudOperation::CreateMultiple {
+                            parent_id,
+                            after,
+                            data: list,
+                        }
+                    } else {
+                        let data = match parse_request_data::<T::Data>(request) {
+                            Ok(d) => d,
+                            Err(e) => return build_err(e),
+                        };
+                        CrudOperation::Create {
+                            parent_id,
+                            after,
+                            data,
                         }
                     }
                 }
@@ -436,7 +437,9 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.replace_all,
-                        (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                        (self.owner_of_parent_id)(
+                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                        ),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -457,46 +460,47 @@ where
                         Ok(v) => v,
                         Err(e) => return build_err(e),
                     };
-                    // Batch create if body is a list; fall back to single.
-                    match parse_request_data::<Vec<T::Data>>(request) {
-                        Ok(list) => {
-                            if !self.access.allow_batching {
-                                return build_err(UnauthorizedError::new());
-                            }
-                            if !is_allowed_owned_access(
-                                &metadata,
-                                &self.access.create,
-                                (self.owner_of_parent_id)(
-                                    parent_id.as_ref().unwrap_or(PkSk::root()),
-                                ),
-                            ) {
-                                return build_err(UnauthorizedError::new());
-                            }
-                            CrudOperation::CreateMultiple {
-                                parent_id,
-                                after,
-                                data: list,
-                            }
+                    // Batch create if body is a list, single create otherwise.
+                    if request_data_is_list(request) {
+                        let list = match parse_request_data::<Vec<T::Data>>(request) {
+                            Ok(d) => d,
+                            Err(e) => return build_err(e),
+                        };
+                        if !self.access.allow_batching {
+                            return build_err(UnauthorizedError::new());
                         }
-                        Err(_) => {
-                            if !is_allowed_owned_access(
-                                &metadata,
-                                &self.access.create,
-                                (self.owner_of_parent_id)(
-                                    parent_id.as_ref().unwrap_or(PkSk::root()),
-                                ),
-                            ) {
-                                return build_err(UnauthorizedError::new());
-                            }
-                            let data = match parse_request_data::<T::Data>(request) {
-                                Ok(d) => d,
-                                Err(e) => return build_err(e),
-                            };
-                            CrudOperation::Create {
-                                parent_id,
-                                after,
-                                data,
-                            }
+                        if !is_allowed_owned_access(
+                            &metadata,
+                            &self.access.create,
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
+                        ) {
+                            return build_err(UnauthorizedError::new());
+                        }
+                        CrudOperation::CreateMultiple {
+                            parent_id,
+                            after,
+                            data: list,
+                        }
+                    } else {
+                        if !is_allowed_owned_access(
+                            &metadata,
+                            &self.access.create,
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
+                        ) {
+                            return build_err(UnauthorizedError::new());
+                        }
+                        let data = match parse_request_data::<T::Data>(request) {
+                            Ok(d) => d,
+                            Err(e) => return build_err(e),
+                        };
+                        CrudOperation::Create {
+                            parent_id,
+                            after,
+                            data,
                         }
                     }
                 }
@@ -513,7 +517,9 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.list,
-                        (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                        (self.owner_of_parent_id)(
+                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                        ),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -554,7 +560,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -584,7 +592,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -599,7 +609,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -642,7 +654,9 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.delete_all,
-                        (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                        (self.owner_of_parent_id)(
+                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                        ),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -687,7 +701,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -719,7 +735,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -735,7 +753,9 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or(PkSk::root())),
+                            (self.owner_of_parent_id)(
+                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
+                            ),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }

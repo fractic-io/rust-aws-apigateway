@@ -18,3 +18,7 @@ serde_json_path_to_error = "^0.1.4"
 tokio = { version = "^1", features = ["macros"] }
 tracing = { version = "^0.1", features = ["log"] }
 tracing-subscriber = { version = "^0.3", default-features = false, features = ["fmt"] }
+
+[lints.clippy]
+# Constructing a ServerError reports it, so a fallback must be built only when it is taken.
+or_fun_call = "warn"
