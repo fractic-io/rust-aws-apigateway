@@ -104,11 +104,8 @@ pub(crate) fn build_err(error: ServerError) -> Result<ApiGatewayProxyResponse, E
     use fractic_server_error::ServerErrorBehaviour as Behaviour;
 
     match error.behaviour() {
-        Behaviour::ForwardToClient
-        | Behaviour::LogWarningForwardToClient
-        | Behaviour::LogErrorForwardToClient => forwarded_error(error.message()),
-        Behaviour::LogWarningSendFixedMsgToClient(fixed_msg)
-        | Behaviour::LogErrorSendFixedMsgToClient(fixed_msg) => forwarded_error(fixed_msg),
+        Behaviour::ForwardToClient => forwarded_error(error.message()),
+        Behaviour::SendFixedMsgToClient(fixed_msg) => forwarded_error(fixed_msg),
         Behaviour::ReturnInternalServerError => Ok(error_response(500, INTERNAL_SERVER_ERROR_MSG)),
         Behaviour::ReturnUnauthorized => Ok(error_response(401, UNAUTHORIZED_ERROR_MSG)),
     }
