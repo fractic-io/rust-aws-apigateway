@@ -4,12 +4,9 @@
 //! Each record carries the id of the invocation it occurred in. These
 //! records are the function's only error output.
 
-use std::{
-    env, panic,
-    sync::{Mutex, OnceLock},
-};
+use std::{env, sync::Mutex};
 
-use fractic_server_error::{install_error_sink, ErrorOrigin, ErrorRecord};
+use fractic_server_error::{install_error_records, ErrorOrigin, ErrorRecord};
 
 // Public interface.
 // ----------------------------------------------------------------------------
@@ -32,25 +29,7 @@ pub fn install_lambda_error_sink(source: &str, crate_version: &str) {
                 .unwrap_or_else(|| crate_version.to_owned()),
         ),
     };
-    if ORIGIN.set(origin).is_err() {
-        return;
-    }
-    // A sink installed earlier stays the process's sink, and this one adds no
-    // panic hook.
-    if !install_error_sink(Box::new(|event| {
-        if let Some(origin) = ORIGIN.get() {
-            print_record(ErrorRecord::from_event(&event, origin));
-        }
-    })) {
-        return;
-    }
-    let previous = panic::take_hook();
-    panic::set_hook(Box::new(move |info| {
-        if let Some(origin) = ORIGIN.get() {
-            print_record(ErrorRecord::from_panic(info, origin));
-        }
-        previous(info);
-    }));
+    install_error_records(origin, print_record);
 }
 
 /// Runs one invocation with its request id stamped on the records written
@@ -70,7 +49,6 @@ where
 // Internal.
 // ----------------------------------------------------------------------------
 
-static ORIGIN: OnceLock<ErrorOrigin> = OnceLock::new();
 static REQUEST: Mutex<Option<String>> = Mutex::new(None);
 
 fn print_record(mut record: ErrorRecord) {
