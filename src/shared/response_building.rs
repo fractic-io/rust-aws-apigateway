@@ -98,8 +98,7 @@ where
 /// The response for an error that ends a request. An error the client
 /// handles is wrapped in a 200 with `ok: false`, because Amplify treats any
 /// 4xx or 5xx as a server failure; the rest get their status and a fixed
-/// message that leaks nothing. Nothing is printed: the error sink recorded
-/// the error when it was constructed.
+/// message that leaks nothing.
 pub(crate) fn build_err(error: ServerError) -> Result<ApiGatewayProxyResponse, Error> {
     use fractic_server_error::ServerErrorBehaviour as Behaviour;
 
