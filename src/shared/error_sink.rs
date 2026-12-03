@@ -6,7 +6,7 @@
 
 use std::{env, sync::Mutex};
 
-use fractic_server_error::{install_error_records, ErrorOrigin, ErrorRecord};
+use fractic_server_error::{install_error_sink, ErrorOrigin, ErrorRecord};
 
 // Public interface.
 // ----------------------------------------------------------------------------
@@ -29,7 +29,7 @@ pub fn install_lambda_error_sink(source: &str, crate_version: &str) {
                 .unwrap_or_else(|| crate_version.to_owned()),
         ),
     };
-    install_error_records(origin, print_record);
+    install_error_sink(origin, print_record);
 }
 
 /// Runs one invocation with its request id stamped on the records written
