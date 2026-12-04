@@ -4,7 +4,7 @@ use aws_lambda_events::{
     http::Method,
 };
 use fractic_aws_dynamo::schema::{DynamoObject, PkSk};
-use fractic_server_error::{CriticalError, ServerError};
+use fractic_server_error::ServerError;
 use lambda_runtime::Error;
 use serde::{de::DeserializeOwned, Deserialize};
 use std::pin::Pin;
@@ -16,7 +16,7 @@ use crate::{
     },
     shared::{
         request_processing::{parse_request_data, parse_request_metadata, request_data_is_list},
-        response_building::{build_err, build_result},
+        response_building::{build_err, build_method_not_allowed, build_result},
     },
     CrudAccess, OwnedCrudAccess, Validation,
 };
@@ -352,7 +352,7 @@ where
                     }
                 }
             }
-            _ => return build_err(CriticalError::new("unsupported HTTP method for CRUD route")),
+            _ => return build_method_not_allowed(method),
         };
         if let Err(e) = self.validation.validate(request, &op, &metadata) {
             return build_err(e);
@@ -766,7 +766,7 @@ where
                     }
                 }
             }
-            _ => return build_err(CriticalError::new("unsupported HTTP method for CRUD route")),
+            _ => return build_method_not_allowed(method),
         };
         if let Err(e) = self.validation.validate(request, &op, &metadata) {
             return build_err(e);
@@ -866,14 +866,21 @@ fn maybe_keys(request: &ApiGatewayProxyRequest) -> Option<Result<KeysQuery, Serv
 // ----------------------------------------------------------------------------
 
 #[cfg(test)]
-mod transport_tests {
+mod tests {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    };
+
+    use aws_lambda_events::http::header::ALLOW;
     use fractic_aws_dynamo::{
         dynamo_object,
         schema::{IdLogic, NestingLogic},
     };
+    use fractic_server_error::{install_error_sink, ErrorOrigin, ErrorRecord};
     use serde::{Deserialize, Serialize};
 
-    use super::{CrudOperation, ItemRef, ItemRefs};
+    use super::*;
 
     #[derive(Debug, Serialize, Deserialize, Clone, Default)]
     pub struct TestData;
@@ -942,5 +949,82 @@ mod transport_tests {
                 ..
             }
         ));
+    }
+
+    static RECORDS: Mutex<Vec<ErrorRecord>> = Mutex::new(Vec::new());
+
+    fn record_errors() {
+        install_error_sink(ErrorOrigin::default(), |record| {
+            RECORDS.lock().unwrap().push(record);
+        });
+    }
+
+    fn patch() -> ApiGatewayProxyRequest {
+        let mut request = ApiGatewayProxyRequest::default();
+        request.http_method = Method::PATCH;
+        request
+    }
+
+    async fn assert_answers_patch_with_405(spec: Box<dyn CrudSpec>, handler_called: &AtomicBool) {
+        let response = spec.resolve(&patch()).await.unwrap();
+
+        assert_eq!(response.status_code, 405);
+        assert_eq!(response.headers[ALLOW], "GET, POST, PUT, DELETE");
+        assert!(!handler_called.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn crud_answers_an_unsupported_method_with_405() {
+        let handler_called = Arc::new(AtomicBool::new(false));
+        let called = handler_called.clone();
+        let spec = Crud::<TestObject, ()>::new(
+            CrudAccess::default(),
+            Validation::None,
+            move |_op: CrudOperation<TestObject>| {
+                called.store(true, Ordering::SeqCst);
+                async { Ok(()) }
+            },
+        );
+        assert_answers_patch_with_405(spec, &handler_called).await;
+    }
+
+    #[tokio::test]
+    async fn owned_crud_answers_an_unsupported_method_with_405() {
+        let handler_called = Arc::new(AtomicBool::new(false));
+        let called = handler_called.clone();
+        let spec = OwnedCrud::<TestObject, ()>::new(
+            |_: &PkSk| None,
+            |_: &PkSk| None,
+            OwnedCrudAccess::default(),
+            Validation::None,
+            move |_op: CrudOperation<TestObject>| {
+                called.store(true, Ordering::SeqCst);
+                async { Ok(()) }
+            },
+        );
+        assert_answers_patch_with_405(spec, &handler_called).await;
+    }
+
+    #[tokio::test]
+    async fn an_unsupported_method_is_recorded_as_a_client_error() {
+        record_errors();
+        let spec = Crud::<TestObject, ()>::new(
+            CrudAccess::default(),
+            Validation::None,
+            |_op: CrudOperation<TestObject>| async { Ok(()) },
+        );
+        spec.resolve(&patch()).await.unwrap();
+
+        // Collected before asserting: a failed assert's panic is recorded too,
+        // through the same lock.
+        let kinds: Vec<String> = RECORDS
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|r| r.message.contains("'PATCH'"))
+            .map(|r| r.kind.clone())
+            .collect();
+        assert!(!kinds.is_empty());
+        assert!(kinds.iter().all(|kind| kind == "client"));
     }
 }
