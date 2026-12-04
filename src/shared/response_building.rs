@@ -6,9 +6,9 @@ use aws_lambda_events::{
     http::{
         header::{
             ACCESS_CONTROL_ALLOW_CREDENTIALS, ACCESS_CONTROL_ALLOW_HEADERS,
-            ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, CONTENT_TYPE,
+            ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, ALLOW, CONTENT_TYPE,
         },
-        HeaderMap, HeaderValue,
+        HeaderMap, HeaderValue, Method,
     },
 };
 use base64::Engine as _;
@@ -18,8 +18,10 @@ use lambda_runtime::Error;
 use serde::Serialize;
 
 use crate::{
-    constants::{INTERNAL_SERVER_ERROR_MSG, UNAUTHORIZED_ERROR_MSG},
-    errors::EncodingError,
+    constants::{
+        API_METHODS, INTERNAL_SERVER_ERROR_MSG, METHOD_NOT_ALLOWED_MSG, UNAUTHORIZED_ERROR_MSG,
+    },
+    errors::{EncodingError, MethodNotAllowedError},
 };
 
 // API Gateway response utils.
@@ -110,6 +112,18 @@ pub(crate) fn build_err(error: ServerError) -> Result<ApiGatewayProxyResponse, E
     }
 }
 
+/// The response to a method a CRUD route does not answer: a 405 that names
+/// the methods it does. The app never sends one, so the request is recorded
+/// as a client error.
+pub(crate) fn build_method_not_allowed(method: &Method) -> Result<ApiGatewayProxyResponse, Error> {
+    let _record = MethodNotAllowedError::new(method.as_str());
+    let mut response = error_response(405, METHOD_NOT_ALLOWED_MSG);
+    response
+        .headers
+        .insert(ALLOW, HeaderValue::from_static(API_METHODS));
+    Ok(response)
+}
+
 fn forwarded_error(public_msg: &str) -> Result<ApiGatewayProxyResponse, Error> {
     let wrapper = ResponseWrapper {
         ok: false,
@@ -192,7 +206,7 @@ fn build_headers(content_type: ContentType) -> HeaderMap {
     );
     headers.insert(
         ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, PUT, DELETE"),
+        HeaderValue::from_static(API_METHODS),
     );
     headers.insert(
         ACCESS_CONTROL_ALLOW_CREDENTIALS,
