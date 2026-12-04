@@ -877,7 +877,7 @@ mod tests {
         dynamo_object,
         schema::{IdLogic, NestingLogic},
     };
-    use fractic_server_error::{install_error_sink, ErrorOrigin, ErrorRecord};
+    use fractic_server_error::{install_error_sink, ErrorKind, ErrorOrigin, ErrorRecord};
     use serde::{Deserialize, Serialize};
 
     use super::*;
@@ -1017,14 +1017,14 @@ mod tests {
 
         // Collected before asserting: a failed assert's panic is recorded too,
         // through the same lock.
-        let kinds: Vec<String> = RECORDS
+        let kinds: Vec<ErrorKind> = RECORDS
             .lock()
             .unwrap()
             .iter()
             .filter(|r| r.message.contains("'PATCH'"))
-            .map(|r| r.kind.clone())
+            .map(|r| r.kind)
             .collect();
         assert!(!kinds.is_empty());
-        assert!(kinds.iter().all(|kind| kind == "client"));
+        assert!(kinds.iter().all(|kind| *kind == ErrorKind::Client));
     }
 }
