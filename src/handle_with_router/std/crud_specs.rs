@@ -407,6 +407,11 @@ where
             handler: Box::new(move |op| Box::pin(handler(op))),
         })
     }
+
+    /// The owner of the parent `parent_id` names, or of the root without one.
+    fn parent_owner<'p>(&self, parent_id: &'p Option<PkSk>) -> Option<&'p str> {
+        (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or_else(|| PkSk::root()))
+    }
 }
 
 #[async_trait]
@@ -437,9 +442,7 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.replace_all,
-                        (self.owner_of_parent_id)(
-                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                        ),
+                        self.parent_owner(&parent_id),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -460,6 +463,13 @@ where
                         Ok(v) => v,
                         Err(e) => return build_err(e),
                     };
+                    if !is_allowed_owned_access(
+                        &metadata,
+                        &self.access.create,
+                        self.parent_owner(&parent_id),
+                    ) {
+                        return build_err(UnauthorizedError::new());
+                    }
                     // Batch create if body is a list, single create otherwise.
                     if request_data_is_list(request) {
                         let list = match parse_request_data::<Vec<T::Data>>(request) {
@@ -469,30 +479,12 @@ where
                         if !self.access.allow_batching {
                             return build_err(UnauthorizedError::new());
                         }
-                        if !is_allowed_owned_access(
-                            &metadata,
-                            &self.access.create,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
-                        ) {
-                            return build_err(UnauthorizedError::new());
-                        }
                         CrudOperation::CreateMultiple {
                             parent_id,
                             after,
                             data: list,
                         }
                     } else {
-                        if !is_allowed_owned_access(
-                            &metadata,
-                            &self.access.create,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
-                        ) {
-                            return build_err(UnauthorizedError::new());
-                        }
                         let data = match parse_request_data::<T::Data>(request) {
                             Ok(d) => d,
                             Err(e) => return build_err(e),
@@ -517,9 +509,7 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.list,
-                        (self.owner_of_parent_id)(
-                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                        ),
+                        self.parent_owner(&parent_id),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -560,9 +550,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -592,9 +580,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -609,9 +595,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.read,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -654,9 +638,7 @@ where
                     if !is_allowed_owned_access(
                         &metadata,
                         &self.access.delete_all,
-                        (self.owner_of_parent_id)(
-                            parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                        ),
+                        self.parent_owner(&parent_id),
                     ) {
                         return build_err(UnauthorizedError::new());
                     }
@@ -701,9 +683,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -735,9 +715,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -753,9 +731,7 @@ where
                         if !is_allowed_owned_access(
                             &metadata,
                             &self.access.delete,
-                            (self.owner_of_parent_id)(
-                                parent_id.as_ref().unwrap_or_else(|| PkSk::root()),
-                            ),
+                            self.parent_owner(&parent_id),
                         ) {
                             return build_err(UnauthorizedError::new());
                         }
@@ -872,7 +848,9 @@ mod tests {
         Arc, Mutex,
     };
 
-    use aws_lambda_events::http::header::ALLOW;
+    use aws_lambda_events::{apigw::ApiGatewayRequestAuthorizer, http::header::ALLOW};
+
+    use crate::OwnedAccess;
     use fractic_aws_dynamo::{
         dynamo_object,
         schema::{IdLogic, NestingLogic},
@@ -1003,6 +981,48 @@ mod tests {
             },
         );
         assert_answers_patch_with_405(spec, &handler_called).await;
+    }
+
+    fn post_by(user_sub: &str, body: &str) -> ApiGatewayProxyRequest {
+        let mut authorizer = ApiGatewayRequestAuthorizer::default();
+        authorizer.fields = [(
+            "claims".into(),
+            serde_json::json!({ "cognito:username": user_sub, "sub": user_sub }),
+        )]
+        .into();
+        let mut request = ApiGatewayProxyRequest::default();
+        request.http_method = Method::POST;
+        request.request_context.authorizer = authorizer;
+        request.body = Some(body.to_owned());
+        request
+    }
+
+    #[tokio::test]
+    async fn owned_crud_creates_only_under_a_parent_the_caller_owns() {
+        let handler_called = Arc::new(AtomicBool::new(false));
+        let called = handler_called.clone();
+        let spec = OwnedCrud::<TestObject, ()>::new(
+            |_: &PkSk| None,
+            |parent: &PkSk| (parent == PkSk::root()).then_some("owner"),
+            OwnedCrudAccess {
+                create: OwnedAccess::Owner,
+                ..OwnedCrudAccess::default()
+            },
+            Validation::None,
+            move |_op: CrudOperation<TestObject>| {
+                called.store(true, Ordering::SeqCst);
+                async { Ok(()) }
+            },
+        );
+        for body in ["null", "[null]"] {
+            let refused = spec.resolve(&post_by("stranger", body)).await.unwrap();
+            assert_eq!(refused.status_code, 401, "{body}");
+            assert!(!handler_called.load(Ordering::SeqCst), "{body}");
+
+            let created = spec.resolve(&post_by("owner", body)).await.unwrap();
+            assert_eq!(created.status_code, 200, "{body}");
+            assert!(handler_called.swap(false, Ordering::SeqCst), "{body}");
+        }
     }
 
     #[tokio::test]
