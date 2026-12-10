@@ -113,7 +113,7 @@ pub(crate) fn build_err(error: ServerError) -> Result<ApiGatewayProxyResponse, E
 }
 
 /// The response to a method a CRUD route does not answer: a 405 that names
-/// the methods it does. The app never sends one, so the request is recorded
+/// the methods it does. A client never sends one, so the request is recorded
 /// as a client error.
 pub(crate) fn build_method_not_allowed(method: &Method) -> Result<ApiGatewayProxyResponse, Error> {
     let _record = MethodNotAllowedError::new(method.as_str());
