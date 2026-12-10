@@ -408,7 +408,8 @@ where
         })
     }
 
-    /// The owner of the parent `parent_id` names, or of the root without one.
+    /// The owner of the parent that `parent_id` names, or of the root when
+    /// there is none.
     fn parent_owner<'p>(&self, parent_id: &'p Option<PkSk>) -> Option<&'p str> {
         (self.owner_of_parent_id)(parent_id.as_ref().unwrap_or_else(|| PkSk::root()))
     }
