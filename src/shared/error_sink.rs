@@ -16,6 +16,7 @@ use fractic_server_error::{install_error_sink, ErrorOrigin, ErrorRecord};
 /// environment comes from `ENVIRONMENT`, its entry from the Lambda's
 /// function name and its version from `API_VERSION` (`v1`), falling back to
 /// the consumer's crate version.
+#[doc(hidden)]
 pub fn install_lambda_error_sink(source: &str, crate_version: &str) {
     let origin = ErrorOrigin {
         source: source.to_owned(),
