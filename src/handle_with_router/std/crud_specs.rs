@@ -3,7 +3,7 @@ use aws_lambda_events::{
     apigw::{ApiGatewayProxyRequest, ApiGatewayProxyResponse},
     http::Method,
 };
-use fractic_aws_dynamo::schema::{DynamoObject, PkSk};
+use fractic_aws_dynamo::{DynamoObject, PkSk};
 use fractic_server_error::ServerError;
 use lambda_runtime::Error;
 use serde::{de::DeserializeOwned, Deserialize};
@@ -852,10 +852,7 @@ mod tests {
     use aws_lambda_events::{apigw::ApiGatewayRequestAuthorizer, http::header::ALLOW};
 
     use crate::OwnedAccess;
-    use fractic_aws_dynamo::{
-        dynamo_object,
-        schema::{IdLogic, NestingLogic},
-    };
+    use fractic_aws_dynamo::{dynamo_object, IdLogic, NestingLogic};
     use fractic_server_error::{install_error_sink, ErrorKind, ErrorOrigin, ErrorRecord};
     use serde::{Deserialize, Serialize};
 

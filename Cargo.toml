@@ -1,8 +1,14 @@
 [package]
 name = "fractic-aws-apigateway"
-version = "0.3.0"
+version = "0.4.0-beta.1"
 authors = ["Mart van Buren <mart@fractic.io>"]
 edition = "2021"
+description = "AWS Lambda handlers for API Gateway: request parsing, access checks, routing and JSON responses."
+license = "MIT"
+repository = "https://github.com/fractic-io/rust-aws-apigateway"
+readme = "README.md"
+keywords = ["aws", "lambda", "api-gateway", "serverless"]
+categories = ["api-bindings", "web-programming"]
 
 [dependencies]
 async-trait = "^0.1.83"
@@ -10,8 +16,8 @@ aws-sdk-dynamodb = "^1.34.0"
 aws_lambda_events = "^1.2.0"
 base64 = "^0.22.1"
 flate2 = "^1.1.2"
-fractic-aws-dynamo = { git = "https://github.com/fractic-io/rust-aws-dynamo.git" }
-fractic-server-error = { git = "https://github.com/fractic-io/rust-server-error.git" }
+fractic-aws-dynamo = { version = "0.5.0-beta.1", git = "https://github.com/fractic-io/rust-aws-dynamo.git" }
+fractic-server-error = { version = "0.6.0-beta.1", git = "https://github.com/fractic-io/rust-server-error.git" }
 lambda_runtime = "^1.2.1"
 serde = "^1.0.203"
 serde_json_path_to_error = "^0.1.4"
