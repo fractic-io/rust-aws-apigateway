@@ -8,11 +8,9 @@ Lambda's `main` (`aws_lambda_handle_raw!`, `aws_lambda_handle_with_function!`,
 request parsing and access checks, JSON response building and the standard
 API errors.
 
-- `src/hdr/mod.rs` is the public interface: it lists every name a client can
-  import, and `lib.rs` re-exports it at the crate root. Code can move behind
-  it freely; a name added, renamed or removed there changes the interface.
-- `README.md` is also the crate's rustdoc front page, and its examples run
-  as doctests.
+- `src/hdr/mod.rs` is the public interface: it names every export, and
+  clients import them from the crate root. `README.md` is also the rustdoc
+  front page, so `cargo test` compiles its examples.
 - `serde_json` is remapped to `serde_json_path_to_error` crate-wide, in
   `lib.rs`.
 - Verify macro changes by building a consumer. The macros expand in the

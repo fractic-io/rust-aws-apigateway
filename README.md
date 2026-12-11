@@ -126,9 +126,9 @@ can call it:
 `build_simple` answers 200 with a plain-text or binary body.
 
 Every response carries CORS headers that allow the origin
-`https://fractic.io` only. They are fixed in
-`src/shared/response_building.rs`, so a browser application served from
-another origin cannot read the responses; other clients are not affected.
+`https://fractic.io` only, and the origin cannot be configured. A browser
+application served from another origin cannot read the responses; other
+clients are not affected.
 
 ### Error records
 
