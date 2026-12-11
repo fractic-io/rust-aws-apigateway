@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 // This crate is a drop-in replacement for serde_json, but with better error
 // messages (specifically, it mentions the name of the field that failed to
 // parse).
@@ -30,20 +32,5 @@ mod shared {
 mod constants;
 mod errors;
 
-//
-// ===========================================================================
-// External interface:
-// ---------------------------------------------------------------------------
-
-// (Macros are automatically exported at crate root.)
-
-pub use errors::*;
-pub use handle_with_router::routing_config::*;
-pub use handle_with_router::std::crud_specs::*;
-pub use handle_with_router::std::function_specs::*;
-pub use handle_with_router::std::validators::*;
-pub use shared::error_sink::*;
-pub use shared::request_processing::*;
-pub use shared::response_building::*;
-
-// ---------------------------------------------------------------------------
+mod hdr;
+pub use hdr::*;
