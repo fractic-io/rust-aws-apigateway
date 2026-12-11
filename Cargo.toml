@@ -9,6 +9,7 @@ repository = "https://github.com/fractic-io/rust-aws-apigateway"
 readme = "README.md"
 keywords = ["aws", "lambda", "api-gateway", "serverless"]
 categories = ["api-bindings", "web-programming"]
+exclude = ["/AGENTS.md", "/CLAUDE.md", "/_"]
 
 [dependencies]
 async-trait = "^0.1.83"
@@ -19,7 +20,7 @@ flate2 = "^1.1.2"
 fractic-aws-dynamo = { version = "0.5.0-beta.1", git = "https://github.com/fractic-io/rust-aws-dynamo.git" }
 fractic-server-error = { version = "0.6.0-beta.1", git = "https://github.com/fractic-io/rust-server-error.git" }
 lambda_runtime = "^1.2.1"
-serde = "^1.0.203"
+serde = { version = "^1.0.203", features = ["derive"] }
 serde_json_path_to_error = "^0.1.4"
 tokio = { version = "^1", features = ["macros"] }
 tracing = { version = "^0.1", features = ["log"] }
